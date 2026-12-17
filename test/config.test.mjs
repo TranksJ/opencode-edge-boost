@@ -9,18 +9,18 @@ test('normalizeSettings clamps numeric policy thresholds', () => {
     autoSwitchMarginPct: 999,
     manualSwitchMarginPct: -3,
     autoMinSamples: 99,
-    healthFailThreshold: 0,
     runBudgetMs: 1,
     staticSamples: 2,
     coloPriorCapMs: 9999,
+    healthIntervalMs: 12345,
   })
   assert.equal(s.autoSwitchMarginPct, 60)
   assert.equal(s.manualSwitchMarginPct, 0)
   assert.equal(s.autoMinSamples, 15)
-  assert.equal(s.healthFailThreshold, 1)
   assert.equal(s.runBudgetMs, 3000)
   assert.equal(s.staticSamples, 3)
   assert.equal(s.coloPriorCapMs, 300)
+  assert.equal('healthIntervalMs' in s, false, 'removed health-check settings are ignored')
 })
 
 test('normalizeSettings keeps defaults for bad types, unknown keys, and unsafe static paths', () => {
@@ -29,14 +29,13 @@ test('normalizeSettings keeps defaults for bad types, unknown keys, and unsafe s
     staticPath: 'https://evil.example/x',
     unknownKey: 1,
     bypassWarn: false,
-    healthBackoffInitialMs: 5 * 60 * 1000,
-    healthBackoffMaxMs: 60 * 1000,
+    healthFailThreshold: 1,
   })
   assert.equal(s.autoSwitchMarginPct, DEFAULT_SETTINGS.autoSwitchMarginPct)
   assert.equal(s.staticPath, '/robots.txt')
   assert.equal('unknownKey' in s, false)
   assert.equal(s.bypassWarn, false)
-  assert.equal(s.healthBackoffMaxMs, 5 * 60 * 1000, 'max backoff must not be below initial')
+  assert.equal('healthFailThreshold' in s, false, 'removed health-check settings are ignored')
 })
 
 test('normalizeSettings accepts whitelisted static paths', () => {
@@ -55,19 +54,24 @@ test('fractional scoring/EWMA thresholds survive normalization (no integer round
   assert.equal(normalizeSettings({ ewmaAlpha: 0.01 }).ewmaAlpha, 0.1)
 })
 
+test('manual/retry minimum samples can never exceed the retained sliding window', () => {
+  assert.equal(normalizeSettings({ manualMinSamples: 10 }).manualMinSamples, 9)
+  assert.equal(normalizeSettings({ manualMinSamples: 8, sampleWindow: 5 }).manualMinSamples, 5)
+})
+
 test('applySettingsPatch only changes editable keys and reports changes', () => {
   const before = normalizeSettings()
   const result = applySettingsPatch(before, {
     autoSwitchMarginPct: 30,
-    healthFailThreshold: 3,
+    manualMinSamples: 4,
     traceTimeoutMs: 2600,
     maxCandidates: 12, // not editable from UI
   })
   assert.equal(result.settings.autoSwitchMarginPct, 30)
-  assert.equal(result.settings.healthFailThreshold, 3)
+  assert.equal(result.settings.manualMinSamples, 4)
   assert.equal(result.settings.traceTimeoutMs, 2600)
   assert.equal(result.settings.maxCandidates, before.maxCandidates)
-  assert.deepEqual(result.changed.sort(), ['autoSwitchMarginPct', 'healthFailThreshold', 'traceTimeoutMs'].sort())
+  assert.deepEqual(result.changed.sort(), ['autoSwitchMarginPct', 'manualMinSamples', 'traceTimeoutMs'].sort())
 })
 
 test('publicSettings exposes editable thresholds and safe flags only', () => {

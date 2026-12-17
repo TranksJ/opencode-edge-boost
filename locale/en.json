@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Network boost",
-    "description": "Makes opencode.ai chat connections faster and steadier inside this DSH process. The settings page shows a large status and one Boost now button; troubleshooting details stay folded under Technical details (support only). Only Node DNS inside DSH is affected, the system hosts file is untouched, and model speed tests run only when you click."
+    "description": "Makes opencode.ai chat connections faster and steadier inside this DSH process. Background auto optimization is removed: when a failed model request starts retrying, it selects a new IP and switches before the retry; Boost now stays available on demand. The settings page shows a large status and one Boost now button; troubleshooting details stay folded under Technical details (support only). Only Node DNS inside DSH is affected, the system hosts file is untouched, and model speed tests run only when you click."
   }
 }

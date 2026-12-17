@@ -217,9 +217,13 @@ test('default view is a large-type simple dashboard with no technical details', 
   assert.match(text, /连接速度/)
   assert.match(text, /很快/)
   assert.match(text, /约 0\.2 秒/)
-  assert.match(text, /自动优化/)
-  assert.equal(text.includes('当前：'), false, 'auto state must not repeat inside the auto card')
-  assert.match(text, /关闭自动优化/)
+  assert.match(text, /重试时优选/)
+  assert.match(text, /请求开始重试时，重新优选线路，有更合适的就切换/)
+  assert.match(text, /重试时优选\n已开启/)
+  assert.equal(text.includes('当前：'), false, 'simple view must not repeat internal state')
+  assert.equal(text.includes('自动优化'), false, 'removed auto optimization must not be rendered')
+  assert.equal(findButton(rendered, '关闭自动优化'), undefined)
+  assert.equal(findButton(rendered, '开启自动优化'), undefined)
   assert.match(text, /上次检测/)
   assert.match(text, /今天 \d{2}:\d{2}|\d{1,2}月\d{1,2}日 \d{2}:\d{2}/)
 
@@ -234,17 +238,12 @@ test('default view is a large-type simple dashboard with no technical details', 
   assert.equal(findButton(rendered, '验证固定'), undefined)
   assert.equal(findButton(rendered, '清除固定并停自动'), undefined)
 
-  // The primary action and the auto-optimization switch are large touch targets.
+  // The primary action is a large touch target.
   const boost = findButton(rendered, '一键加速')
   assert.ok(boost, 'primary Boost button must be present')
   assert.ok(boost.props.style.minHeight >= 48, 'primary button must be at least 48px tall')
   assert.ok(boost.props.style.fontSize >= 18, 'primary button text must be at least 18px')
   assert.equal(Boolean(boost.props.disabled), false)
-
-  const autoOff = findButton(rendered, '关闭自动优化')
-  assert.ok(autoOff, 'auto optimization button must be present')
-  assert.ok(autoOff.props.style.minHeight >= 44, 'auto button must be at least 44px tall')
-  assert.ok(autoOff.props.style.fontSize >= 16, 'auto button text must be at least 16px')
 
   const statusTitle = rendered.elements.find((element) => element.type === 'h3' && element.text.includes('加速已开启'))
   assert.ok(statusTitle, 'status headline must be rendered')
@@ -258,11 +257,12 @@ test('simplified copy stays short and avoids repeating the auto state', () => {
   const { zh, en } = client.dicts
   const zhKeys = [
     'intro', 'apply', 'testing', 'statusGoodTitle', 'statusGoodText', 'statusGoodTextRetry',
-    'statusIdleTitle', 'statusIdleAutoTitle', 'statusIdleText', 'statusWorkingTitle',
+    'statusIdleTitle', 'statusIdleText', 'statusWorkingTitle',
     'statusWorkingText', 'statusPendingTitle', 'statusPendingText', 'statusPartialTitle',
     'statusPartialText', 'statusWarnTitle', 'statusWarnText', 'statusBadTitle',
     'statusBadText', 'statusErrorTitle', 'statusErrorText', 'statusRouteTitle',
-    'statusRouteText', 'statusNoRouteTitle', 'statusNoRouteText', 'autoDesc', 'autoBusy',
+    'statusRouteText', 'statusNoRouteTitle', 'statusNoRouteText',
+    'statRetry', 'retryTitle', 'retryDesc', 'retryOnState', 'retryOffState',
     'mainHint', 'retry', 'doneTest', 'actionFailedFriendly', 'advancedToggle',
     'advancedHide',
   ]
@@ -274,9 +274,13 @@ test('simplified copy stays short and avoids repeating the auto state', () => {
   assert.equal(zh.autoCurrent, undefined, 'auto state must not be duplicated in the card')
   assert.equal(zh.advancedHint, undefined, 'details toggle must not carry an extra paragraph')
   assert.ok(en.intro.length <= 30, 'English intro should stay short')
-  assert.ok(en.autoDesc.length <= 70, 'English auto description should stay short')
+  assert.ok(en.retryDesc.length <= 100, 'English retry description should stay short')
   assert.equal(en.autoCurrent, undefined)
   assert.equal(en.advancedHint, undefined)
+  for (const key of ['auto', 'autoOn', 'autoOff', 'statAuto', 'autoTitle', 'autoDesc', 'autoBusy', 'statusIdleAutoTitle', 'doneAutoOn', 'doneAutoOff']) {
+    assert.equal(zh[key], undefined, 'removed auto key must stay gone: ' + key)
+    assert.equal(en[key], undefined, 'removed auto key must stay gone: ' + key)
+  }
 })
 
 test('technical details stay collapsed by default and open from the advanced toggle', () => {
@@ -292,6 +296,9 @@ test('technical details stay collapsed by default and open from the advanced tog
   const text = mainText(expanded)
   for (const expected of ['技术详情', '诊断与策略', '链路排名', '模型速度', '验证固定', '策略阈值', 'P50', 'remoteAddress']) {
     assert.ok(text.includes(expected), `expanded view must include technical text: ${expected}`)
+  }
+  for (const removed of ['健康检查', '最近健康事件']) {
+    assert.equal(text.includes(removed), false, `removed health-check UI must not render: ${removed}`)
   }
   const open = expanded.elements.find((element) => element.props.id === 'oeb-advanced')
   assert.ok(open, 'expanded technical panel must exist')
@@ -333,8 +340,9 @@ test('common states produce plain-language status and guidance', () => {
   })
   assert.match(mainText(pending), /正在确认加速效果/)
 
-  // Fresh install defaults: auto is on but no pin exists yet. The old
-  // lastRun timestamp must not appear as a recent check.
+  // A legacy cached state may still carry auto: true, but the UI must ignore
+  // the removed auto-optimization feature. The old lastRun timestamp must not
+  // appear as a recent check.
   const idleAuto = client.render({
     data: baseData({
       fixed: { pin: '', tone: 'muted', effective: null, label: '未固定', warning: '' },
@@ -342,11 +350,13 @@ test('common states produce plain-language status and guidance', () => {
     }),
   })
   const idleAutoText = mainText(idleAuto)
-  assert.match(idleAutoText, /自动优化已开启，还没开始加速/)
+  assert.match(idleAutoText, /还没有开始加速/)
   assert.match(idleAutoText, /点下方按钮，几秒完成/)
   assert.match(idleAutoText, /还没测过/)
   assert.equal(idleAutoText.includes('17:30'), false, 'an old lastRun must not appear before any pin')
-  assert.ok(findButton(idleAuto, '关闭自动优化'), 'auto is already on, so the button must offer to turn it off')
+  assert.equal(idleAutoText.includes('自动优化'), false, 'a legacy auto flag must not revive removed auto controls')
+  assert.equal(findButton(idleAuto, '关闭自动优化'), undefined)
+  assert.equal(findButton(idleAuto, '开启自动优化'), undefined)
 
   // Post-clear state: auto is off and no pin exists.
   const idle = client.render({
@@ -359,7 +369,7 @@ test('common states produce plain-language status and guidance', () => {
   assert.match(idleText, /还没有开始加速/)
   assert.match(idleText, /还没测过/)
   assert.equal(idleText.includes('17:30'), false, 'a stale lastRun must not survive clearing the pin')
-  assert.ok(findButton(idle, '开启自动优化'), 'turning auto on must be offered when auto is off')
+  assert.equal(findButton(idle, '开启自动优化'), undefined, 'auto optimization has been removed')
 
   // A transient failed check while the pin still works is folded into the
   // reassuring good status instead of appearing as a contradicting warning.
@@ -414,6 +424,8 @@ test('status errors and route mismatches are plain, consistent, and hide raw det
   assert.match(routeText, /用不到/)
   assert.equal(routeText.includes('加速已开启，一切正常'), false)
   assert.equal(routeText.includes('很快'), false)
+  assert.match(routeText, /重试时优选\n不适用/, 'the retry strategy must not claim to be active on another chat route')
+  assert.equal(routeText.includes('请求开始重试时'), false, 'hide the retry explainer when the current route does not use the pin')
   for (const jargon of ['opencode.ai', '模型', '自动检测']) {
     assert.equal(routeText.includes(jargon), false, `route mismatch must avoid jargon: ${jargon}`)
   }
@@ -422,8 +434,30 @@ test('status errors and route mismatches are plain, consistent, and hide raw det
     data: baseData({ route: { provider: '', model: '', opencode: false, source: 'none' } }),
   })
   assert.match(mainText(noRoute), /还没找到可加速的聊天线路/)
-  assert.match(mainText(noRoute), /请联系帮您安装的人设置/)
+  assert.match(mainText(noRoute), /请先在「设置 → 模型」里配置聊天线路/)
   assert.equal(mainText(client.render()).includes('当前聊天用不到网络加速'), false)
+})
+
+test('status guidance stays self-service and never points to an installer', () => {
+  const { zh, en } = client.dicts
+  const guidanceKeys = ['statusWarnText', 'statusBadText', 'statusNoRouteText']
+  for (const locale of [zh, en]) {
+    for (const key of guidanceKeys) {
+      assert.doesNotMatch(locale[key], /安装的人|帮您安装|whoever|installer/i, 'must not refer to an installer: ' + key)
+    }
+  }
+  assert.equal(zh.statusWarnText, '请点下方按钮重试。')
+  assert.equal(zh.statusBadText, '请点下方按钮重试。')
+  assert.equal(en.statusWarnText, 'Click below to retry.')
+  assert.equal(en.statusBadText, 'Click below to retry.')
+  assert.match(en.statusNoRouteText, /Settings → Models/)
+
+  const enNoRoute = client.render({
+    locale: 'en',
+    data: baseData({ route: { provider: '', model: '', opencode: false, source: 'none' } }),
+  })
+  assert.match(mainText(enNoRoute), /Set up a chat route in Settings → Models first/)
+  assert.equal(/whoever|installer/i.test(mainText(enNoRoute)), false)
 })
 
 test('English locale renders the same simple view', () => {
@@ -431,12 +465,13 @@ test('English locale renders the same simple view', () => {
   const text = mainText(rendered)
   for (const expected of [
     'Network boost', 'Boost is on, all good', 'Boost now',
-    'Connection speed', 'Fast', 'Auto optimize', 'Turn auto off',
+    'Connection speed', 'Fast', 'Boost on retry',
+    'When a request starts retrying, re-select the route and switch if a better one is available',
     'Technical details (support only)',
   ]) {
     assert.ok(text.includes(expected), `English view must include: ${expected}`)
   }
-  for (const forbidden of ['P50', '198.41.208.152', 'Diagnostics & policy', 'Hook hits', 'opencode.ai', 'model', 'automatic check']) {
+  for (const forbidden of ['P50', '198.41.208.152', 'Diagnostics & policy', 'Hook hits', 'opencode.ai', 'model', 'automatic check', 'Auto optimize', 'Turn auto off']) {
     assert.equal(text.includes(forbidden), false, `English default view must not show: ${forbidden}`)
   }
 })
@@ -459,7 +494,7 @@ test('action feedback is a fixed bottom toast and raw detail stays in the techni
   assert.equal(mainText(failure).includes('HTTP 500'), false)
 })
 
-test('primary and auto buttons send the expected actions, update state, and toggle details', async () => {
+test('primary button sends the expected action, updates state, and toggles details', async () => {
   const previousFetch = globalThis.fetch
   const calls = []
   let currentState = baseData()
@@ -468,10 +503,6 @@ test('primary and auto buttons send the expected actions, update state, and togg
     calls.push({ url: href, init })
     if (href.includes('/action')) {
       const body = JSON.parse(init.body)
-      if (body.action === 'autoOff') {
-        currentState = baseData({ edge: { firstByte: '70 ms', auto: false, autoLabel: '已关闭', autoTone: 'muted' } })
-        return { json: async () => ({ ok: true, value: { actionOk: true, message: '已关闭自动优化（raw host text）', state: currentState } }) }
-      }
       currentState = baseData({ edge: { firstByte: '70 ms' } })
       return { json: async () => ({ ok: true, value: { actionOk: true, message: '已切到 198.41.208.152（raw host text）', state: currentState } }) }
     }
@@ -491,15 +522,11 @@ test('primary and auto buttons send the expected actions, update state, and togg
     assert.equal(afterTest.includes('raw host text'), false)
     assert.ok(mounted.rendered.elements.some((element) => element.props.style?.position === 'fixed' && element.text.includes('加速完成')))
 
-    calls.length = 0
-    await mounted.click('关闭自动优化')
-    assert.equal(calls[0].url, '/api/opencode-edge-boost/action')
-    assert.equal(JSON.parse(calls[0].init.body).action, 'autoOff')
-    const afterAuto = mainText(mounted.rendered)
-    assert.match(afterAuto, /已关闭自动优化/)
-    assert.equal(afterAuto.includes('当前：'), false)
-    assert.equal(afterAuto.includes('raw host text'), false)
-    assert.ok(findButton(mounted.rendered, '开启自动优化'))
+    assert.equal(findButton(mounted.rendered, '开启自动优化'), undefined)
+    assert.equal(findButton(mounted.rendered, '关闭自动优化'), undefined)
+    assert.equal(mainText(mounted.rendered).includes('自动优化'), false)
+    assert.equal(mainText(mounted.rendered).includes('当前：'), false)
+    assert.equal(mainText(mounted.rendered).includes('raw host text'), false)
 
     await mounted.click('技术详情（仅供排查）')
     const expanded = mainText(mounted.rendered)

@@ -1,6 +1,6 @@
 // Regression guard for two invariants:
 //   1. model TTFT / model speed is never part of link scoring or switching;
-//   2. model speed only runs from an explicit action, never from timers/health.
+//   2. model speed only runs from an explicit action, never from background work.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (file) => fs.readFileSync(path.join(ROOT, 'lib', file), 'utf8')
 const stripComments = (source) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
 
-const LINK_MODULES = ['probe.js', 'candidates.js', 'stages.js', 'transport.js', 'rank.js', 'policy.js', 'engine.js', 'health.js', 'diag.js', 'stats.js']
+const LINK_MODULES = ['probe.js', 'candidates.js', 'stages.js', 'transport.js', 'rank.js', 'policy.js', 'engine.js', 'diag.js', 'stats.js']
 
 test('link/selection modules never read model TTFT, speed state, or llm.stream', () => {
   for (const file of LINK_MODULES) {
@@ -33,16 +33,14 @@ test('model stream calls live only in user-triggered speed/full-check paths', ()
   assert.equal(measureCalls.length, 2, `expected 2 measureStream call sites, got ${measureCalls.length}`)
   const measureModelCalls = [...index.matchAll(/measureModelOnce\(/g)]
   assert.equal(measureModelCalls.length, 2, 'measureModelOnce definition + one chainFull call site')
-  // No timer/health/background function invokes runSpeed.
-  const timerBlock = index.slice(index.indexOf('function ensureTimers'), index.indexOf('async function attemptRollback'))
-  assert.equal(timerBlock.includes('runSpeed'), false)
-  assert.equal(timerBlock.includes('speed1'), false)
+  // No timer or removed health-check code remains in the host.
+  assert.equal(index.includes('setTimeout('), false)
+  assert.equal(index.includes('setInterval('), false)
+  assert.equal(index.includes('checkHealth'), false)
+  assert.equal(index.includes('./health.js'), false)
   const rankStart = index.indexOf('async function rankOnce')
-  const rankEnd = index.indexOf('function netSignature')
+  const rankEnd = index.indexOf('function pinnedAddress')
   assert.equal(index.slice(rankStart, rankEnd).includes('runSpeed'), false)
-  const healthStart = index.indexOf('async function checkHealth')
-  const healthEnd = index.indexOf('// ---------- 模型测速')
-  assert.equal(index.slice(healthStart, healthEnd).includes('runSpeed'), false)
   // speed1/speed3 actions are explicit runAction cases only.
   for (const action of ["case 'speed1'", "case 'speed3'", "case 'chainFull'"]) {
     assert.ok(index.includes(action), `missing explicit action ${action}`)

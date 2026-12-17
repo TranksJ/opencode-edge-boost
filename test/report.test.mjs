@@ -79,7 +79,8 @@ test('report exposes fixed effectiveness, diagnostics, and route notice; proxy t
     assert.equal(r.edge.rankRows[0][7], '静态', 'rank stage must be localized, not raw "static"')
     assert.ok(r.edge.diag.configFields.length >= 6)
     assert.ok(r.edge.diag.stages.length === 4)
-    assert.ok(r.edge.diag.health)
+    assert.equal('health' in r.edge.diag, false, 'health-check diagnostics are removed from the report')
+    assert.equal('rollback' in r.edge.diag, false, 'health-rollback diagnostics are removed from the report')
     // The seeded link result was measured against an old pin and must not read as current.
     assert.equal(r.chain.stale, true)
     assert.equal(r.chain.tone, 'warn')
@@ -111,7 +112,7 @@ test('chainStaleInfo only marks results measured against another pin as stale', 
   assert.deepEqual(chainStaleInfo({}, '198.41.208.152'), { chainPin: '', stale: false })
 })
 
-test('config action validates, persists, and re-arms timers', async () => {
+test('config action validates, persists, and exposes only retry/manual thresholds', async () => {
   const disposers = []
   const ctx = {
     effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose); return dispose },
@@ -119,17 +120,20 @@ test('config action validates, persists, and re-arms timers', async () => {
   }
   module.apply(ctx)
   try {
-    const out = await runAction('config', 'zh', { settings: { autoSwitchMarginPct: 40, autoMinSamples: 5, healthIntervalMs: 120000, bogus: 1 } })
+    const out = await runAction('config', 'zh', { settings: { manualSwitchMarginPct: 15, manualMinSamples: 4, runBudgetMs: 12000, bogus: 1 } })
     assert.equal(out.ok, true)
-    assert.match(out.message, /自动切换阈值/)
+    assert.match(out.message, /手动切换阈值 %=15/)
     const persisted = JSON.parse(fs.readFileSync(stateFile, 'utf8'))
-    assert.equal(persisted.settings.autoSwitchMarginPct, 40)
-    assert.equal(persisted.settings.autoMinSamples, 5)
-    assert.equal(persisted.settings.healthIntervalMs, 120000)
+    assert.equal(persisted.settings.manualSwitchMarginPct, 15)
+    assert.equal(persisted.settings.manualMinSamples, 4)
+    assert.equal(persisted.settings.runBudgetMs, 12000)
     assert.equal(persisted.settings.bogus, undefined)
     const r = report('zh')
-    assert.equal(r.edge.diag.config.autoSwitchMarginPct, 40)
-    assert.equal(r.edge.diag.configFields.find((f) => f.key === 'autoMinSamples').value, 5)
+    assert.equal(r.edge.diag.config.manualSwitchMarginPct, 15)
+    assert.equal(r.edge.diag.configFields.find((f) => f.key === 'manualMinSamples').value, 4)
+    assert.equal(r.edge.diag.configFields.some((f) => f.key === 'autoSwitchMarginPct'), false)
+    assert.equal(r.edge.auto, false)
+    assert.equal(r.edge.diag.configFields.some((f) => f.key === 'autoMinSamples'), false)
   } finally {
     for (const dispose of disposers.reverse()) { try { dispose() } catch {} }
   }

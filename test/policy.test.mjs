@@ -324,3 +324,58 @@ test('recordRollback counts the rollback and marks the pending switch as a mis-s
   assert.equal(policy.counters.rollbacks, 2)
   assert.equal(policy.counters.misSwitches, 1)
 })
+
+test('retry switch rotates to the best healthy alternative even when current still ranks first', () => {
+  const a = row('104.17.0.1', 300)
+  const b = row('104.17.0.2', 320)
+  const out = decide({ rows: [a, b], ranked: [a, b], reason: 'retry' })
+  assert.equal(out.switch, true)
+  assert.equal(out.decision.mode, 'retry')
+  assert.equal(out.decision.reasonCode, 'retry-switch')
+  assert.equal(out.decision.to, '104.17.0.2')
+  assert.equal(out.decision.marginPct, 0, 'a retry switches to the best healthy alternative without a speed margin')
+  assert.equal(out.policy.counters.retrySwitches, 1)
+  assert.equal(out.policy.counters.autoSwitches, 0)
+  assert.equal(out.policy.counters.manualSwitches, 0)
+  assert.equal(out.policy.lastSwitch, null, 'retry switches are not auto mis-switch candidates')
+})
+
+test('retry switch skips unhealthy and low-sample candidates and picks the best healthy alternative', () => {
+  const a = row('104.17.0.1', 100)
+  const bad = row('104.17.0.2', 50, 50, { staticOk: false })
+  const low = row('104.17.0.3', 60, 60, { valid: 1 })
+  const good = row('104.17.0.4', 200, 220)
+  const out = decide({ rows: [a, bad, low, good], ranked: [bad, low, good, a], reason: 'retry' })
+  assert.equal(out.switch, true)
+  assert.equal(out.decision.to, '104.17.0.4')
+  assert.equal(out.decision.reasonCode, 'retry-switch')
+})
+
+test('retry keeps current when there is no healthy alternative with enough samples', () => {
+  const a = row('104.17.0.1', 300)
+  const low = row('104.17.0.2', 200, 200, { valid: 1 })
+  const out = decide({ rows: [a, low], ranked: [low, a], reason: 'retry' })
+  assert.equal(out.switch, false)
+  assert.equal(out.decision.reasonCode, 'current-best')
+  assert.equal(out.policy.counters.retrySwitches, 0)
+})
+
+test('retry with an unreachable current IP switches immediately to the best reachable candidate', () => {
+  const a = row('104.17.0.1', 300, 300, { traceOk: false })
+  const b = row('104.17.0.2', 500, 520)
+  const out = decide({ rows: [a, b], ranked: [b], reason: 'retry' })
+  assert.equal(out.switch, true)
+  assert.equal(out.decision.mode, 'retry')
+  assert.equal(out.decision.reasonCode, 'current-unreachable')
+  assert.equal(out.decision.to, '104.17.0.2')
+  assert.equal(out.policy.counters.retrySwitches, 1)
+})
+
+test('retry can leave a current IP whose static probe failed for a healthy alternative', () => {
+  const a = row('104.17.0.1', 300, 300, { staticOk: false })
+  const b = row('104.17.0.2', 500, 520)
+  const out = decide({ rows: [a, b], ranked: [b], reason: 'retry' })
+  assert.equal(out.switch, true)
+  assert.equal(out.decision.reasonCode, 'retry-switch')
+  assert.equal(out.decision.to, '104.17.0.2')
+})

@@ -19,16 +19,13 @@ window.__ModuleLoader__.load({
         route: 'Speed route',
         pinned: 'Pinned address',
         firstByte: 'Static first byte P50',
-        auto: 'Automatic',
         lastPick: 'Last pick',
         apply: 'Boost now',
         testing: 'Checking…',
-        autoOn: 'Turn auto on',
-        autoOff: 'Turn auto off',
-        clear: 'Clear pin & stop auto',
+        clear: 'Clear pin',
         refresh: 'Refresh',
         rankTitle: 'Candidate ranking',
-        rankHint: 'Score = P50 + 0.35×(P90−P50) + confidence penalty + bounded near-colo prior (at most 64 ms). P50/P90 are warm static-endpoint samples; the near-colo list is only a prior, never a hard bucket. Auto switching: a new IP must be at least 25% faster with ≥3 samples, no worse P90 tail, and must survive one confirmation round 2 s later. Manual Boost now uses a 10% margin.',
+        rankHint: 'Score = P50 + 0.35×(P90−P50) + confidence penalty + bounded near-colo prior (at most 64 ms). P50/P90 are warm static-endpoint samples; the near-colo list is only a prior, never a hard bucket. Background auto optimization is removed: selection runs when you click Boost now or when a failed model request is about to retry.',
         ip: 'IP',
         firstByteShort: 'First byte',
         colo: 'colo',
@@ -65,14 +62,12 @@ window.__ModuleLoader__.load({
         verifyPin: 'Verify pin',
         diagnosing: 'Verifying…',
         diagTitle: 'Diagnostics & policy',
-        diagHint: 'Hook hits, actual remoteAddress, trace colo, stage timings, scoring details, health checks and switch decisions. “Verify pin” sends one real static /cdn-cgi/trace request and never calls a model.',
+        diagHint: 'Hook hits, actual remoteAddress, trace colo, stage timings, scoring details and switch decisions. “Verify pin” sends one real static /cdn-cgi/trace request and never calls a model.',
         stageTitle: 'Stage timings',
         stage: 'Stage',
         duration: 'Time',
         detail: 'Detail',
         decisions: 'Recent switch decisions',
-        healthTitle: 'Health check',
-        healthEvents: 'Recent health events',
         thresholds: 'Policy thresholds',
         saveThresholds: 'Save thresholds',
         saving: 'Saving…',
@@ -81,7 +76,6 @@ window.__ModuleLoader__.load({
         traceColo: 'Trace colo',
         modelRequests: 'Observed model requests',
         noDecisions: 'No decisions recorded yet.',
-        noHealth: 'No health checks yet.',
         time: 'Time',
         action: 'Action',
         routeFromTo: 'From → to',
@@ -97,7 +91,6 @@ window.__ModuleLoader__.load({
         statusGoodText: 'Route optimized. Just chat as usual.',
         statusGoodTextRetry: 'One recent check failed, but it does not affect you.',
         statusIdleTitle: 'Not boosted yet',
-        statusIdleAutoTitle: 'Auto is on, boost not started',
         statusIdleText: 'Click below; it takes a few seconds.',
         statusWorkingTitle: 'Finding the fastest route…',
         statusWorkingText: 'Please wait and keep this page open.',
@@ -106,17 +99,17 @@ window.__ModuleLoader__.load({
         statusPartialTitle: 'Boost is on, finishing switch',
         statusPartialText: 'Old connections still use the old route; new ones use the new route.',
         statusWarnTitle: 'Boost may not be working',
-        statusWarnText: 'Click below to retry. If it still fails, ask whoever set this up.',
+        statusWarnText: 'Click below to retry.',
         statusBadTitle: 'Boost is not working',
-        statusBadText: 'Click below to retry. If it still fails, ask whoever set this up.',
+        statusBadText: 'Click below to retry.',
         statusErrorTitle: "Can't read status right now",
         statusErrorText: 'Please try again in a moment.',
         statusRouteTitle: 'No boost needed for this chat',
         statusRouteText: 'Another route is in use — just chat as usual.',
         statusNoRouteTitle: 'No chat route to boost yet',
-        statusNoRouteText: 'Ask whoever set this up for help.',
+        statusNoRouteText: 'Set up a chat route in Settings → Models first.',
         statSpeed: 'Connection speed',
-        statAuto: 'Auto optimize',
+        statRetry: 'Boost on retry',
         statLast: 'Last check',
         speedFast: 'Fast',
         speedGood: 'Good',
@@ -126,16 +119,13 @@ window.__ModuleLoader__.load({
         speedNotUsed: 'Not used',
         speedAboutPrefix: 'about ',
         speedAboutSuffix: ' s',
-        autoOnState: 'On',
-        autoOffState: 'Off',
-        autoTitle: 'Auto optimize',
-        autoDesc: 'Switches to a faster route if the network slows down.',
-        autoBusy: 'Working…',
+        retryTitle: 'Boost on retry',
+        retryDesc: 'When a request starts retrying, re-select the route and switch if a better one is available.',
+        retryOnState: 'On',
+        retryOffState: 'Not applicable',
         mainHint: 'One click, a few seconds.',
         retry: 'Try again',
         doneTest: 'Boost complete — fastest route chosen.',
-        doneAutoOn: 'Auto optimization turned on.',
-        doneAutoOff: 'Auto optimization turned off.',
         doneClear: 'Boost settings cleared.',
         doneDiagnose: 'Check complete.',
         doneConfig: 'Settings saved.',
@@ -153,16 +143,13 @@ window.__ModuleLoader__.load({
         route: '测速路由',
         pinned: '固定地址',
         firstByte: '静态首字节 P50',
-        auto: '自动优选',
         lastPick: '上次优选',
         apply: '一键加速',
         testing: '检测中…',
-        autoOn: '开启自动优化',
-        autoOff: '关闭自动优化',
-        clear: '清除固定并停自动',
+        clear: '清除固定',
         refresh: '刷新',
         rankTitle: '链路排名',
-        rankHint: '评分 = P50 + 0.35×(P90−P50) + 置信度罚时 + 有上限的近区 colo 先验（最多 64 ms）。P50/P90 来自静态端点 warm 采样；近区列表只是先验，不是硬分桶。自动切换：新 IP 至少快 25%、有效样本 ≥3、P90 不明显变差，并在 2 秒后确认一轮仍成立；手动「一键加速」阈值为 10%。',
+        rankHint: '评分 = P50 + 0.35×(P90−P50) + 置信度罚时 + 有上限的近区 colo 先验（最多 64 ms）。P50/P90 来自静态端点 warm 采样；近区列表只是先验，不是硬分桶。已取消后台自动优选：只有你点「一键加速」，或模型请求失败并开始重试时，才重新优选。',
         ip: 'IP',
         firstByteShort: '首字节',
         colo: 'colo',
@@ -199,14 +186,12 @@ window.__ModuleLoader__.load({
         verifyPin: '验证固定',
         diagnosing: '验证中…',
         diagTitle: '诊断与策略',
-        diagHint: '记录 hook 命中、实际 remoteAddress、trace colo、各阶段耗时、评分明细、健康检查与切换决策。“验证固定”只发 1 条真实静态 /cdn-cgi/trace 请求，不调用模型。',
+        diagHint: '记录 hook 命中、实际 remoteAddress、trace colo、各阶段耗时、评分明细与切换决策。“验证固定”只发 1 条真实静态 /cdn-cgi/trace 请求，不调用模型。',
         stageTitle: '各阶段耗时',
         stage: '阶段',
         duration: '耗时',
         detail: '明细',
         decisions: '最近切换决策',
-        healthTitle: '健康检查',
-        healthEvents: '最近健康事件',
         thresholds: '策略阈值',
         saveThresholds: '保存阈值',
         saving: '保存中…',
@@ -215,7 +200,6 @@ window.__ModuleLoader__.load({
         traceColo: 'Trace colo',
         modelRequests: '观测到的模型请求',
         noDecisions: '还没有决策记录。',
-        noHealth: '还没有健康检查记录。',
         time: '时间',
         action: '动作',
         routeFromTo: '从 → 到',
@@ -231,7 +215,6 @@ window.__ModuleLoader__.load({
         statusGoodText: '网络已优化，照常聊天即可。',
         statusGoodTextRetry: '刚才有一次检查没成功，不影响使用。',
         statusIdleTitle: '还没有开始加速',
-        statusIdleAutoTitle: '自动优化已开启，还没开始加速',
         statusIdleText: '点下方按钮，几秒完成。',
         statusWorkingTitle: '正在检测最快线路…',
         statusWorkingText: '请稍候，不要关闭页面。',
@@ -240,17 +223,17 @@ window.__ModuleLoader__.load({
         statusPartialTitle: '加速已开启，正在切换',
         statusPartialText: '旧连接仍走旧线路，新连接已用新线路。',
         statusWarnTitle: '加速可能没生效',
-        statusWarnText: '请点下方按钮重试；还不行请联系帮您安装的人。',
+        statusWarnText: '请点下方按钮重试。',
         statusBadTitle: '加速没有生效',
-        statusBadText: '请点下方按钮重试；还不行请联系帮您安装的人。',
+        statusBadText: '请点下方按钮重试。',
         statusErrorTitle: '暂时读不到状态',
         statusErrorText: '请稍后重试。',
         statusRouteTitle: '当前聊天不用加速',
         statusRouteText: '走的是另一条线路，照常使用即可。',
         statusNoRouteTitle: '还没找到可加速的聊天线路',
-        statusNoRouteText: '请联系帮您安装的人设置。',
+        statusNoRouteText: '请先在「设置 → 模型」里配置聊天线路。',
         statSpeed: '连接速度',
-        statAuto: '自动优化',
+        statRetry: '重试时优选',
         statLast: '上次检测',
         speedFast: '很快',
         speedGood: '正常',
@@ -260,16 +243,13 @@ window.__ModuleLoader__.load({
         speedNotUsed: '用不到',
         speedAboutPrefix: '约 ',
         speedAboutSuffix: ' 秒',
-        autoOnState: '已开启',
-        autoOffState: '已关闭',
-        autoTitle: '自动优化',
-        autoDesc: '网络变慢时，会自动换到更快的线路。',
-        autoBusy: '处理中…',
+        retryTitle: '重试时优选',
+        retryDesc: '请求开始重试时，重新优选线路，有更合适的就切换。',
+        retryOnState: '已开启',
+        retryOffState: '不适用',
         mainHint: '点一下，几秒就好。',
         retry: '重试',
         doneTest: '加速完成，已选好最快线路。',
-        doneAutoOn: '已开启自动优化。',
-        doneAutoOff: '已关闭自动优化。',
         doneClear: '已清除加速设置。',
         doneDiagnose: '检查完成。',
         doneConfig: '设置已保存。',
@@ -326,23 +306,13 @@ window.__ModuleLoader__.load({
       },
       ctaDisabled: { cursor: 'default', opacity: 0.6 },
       mainHint: { fontSize: 15, lineHeight: 1.65, color: 'var(--dsw-alias-label-secondary)', textAlign: 'center', margin: 0 },
-      autoCard: {
+      retryCard: {
         flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14,
         padding: 20, borderRadius: 16,
       },
-      autoText: { minWidth: 220, flex: 1 },
-      autoTitle: { fontSize: 20, fontWeight: 700, color: 'var(--dsw-alias-label-primary)', margin: 0, lineHeight: 1.4 },
-      autoDesc: { fontSize: 16, lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)', margin: '4px 0 0' },
-      autoBtn: {
-        minHeight: 50, padding: '0 20px', borderRadius: 12, cursor: 'pointer',
-        fontFamily: 'inherit', fontSize: 17, fontWeight: 700, lineHeight: 1.35,
-        border: '1px solid var(--dsw-alias-border-l2)', background: 'var(--dsw-alias-bg-base)',
-        color: 'var(--dsw-alias-label-primary)', flex: 'none',
-      },
-      autoBtnOn: {
-        borderColor: 'color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, transparent)',
-        color: 'var(--dsw-alias-label-primary)',
-      },
+      retryText: { minWidth: 220, flex: 1 },
+      retryTitle: { fontSize: 20, fontWeight: 700, color: 'var(--dsw-alias-label-primary)', margin: 0, lineHeight: 1.4 },
+      retryDesc: { fontSize: 16, lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)', margin: '4px 0 0' },
       banner: {
         display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px', borderRadius: 12,
         border: '1px solid var(--dsw-alias-border-l1)', background: 'var(--dsw-alias-bg-base)',
@@ -558,8 +528,6 @@ window.__ModuleLoader__.load({
       if (!ok) return t('actionFailedFriendly')
       switch (action) {
         case 'test': return t('doneTest')
-        case 'autoOn': return t('doneAutoOn')
-        case 'autoOff': return t('doneAutoOff')
         case 'clear': return t('doneClear')
         case 'diagnose': return t('doneDiagnose')
         case 'config': return t('doneConfig')
@@ -694,6 +662,7 @@ window.__ModuleLoader__.load({
           const running = data?.busy || {}
           const localBusy = !!busy
           const routeOk = !!data?.route?.opencode
+          const retryOn = routeOk
           const edge = data?.edge
           const fixed = edge?.fixed
           const diag = edge?.diag
@@ -717,11 +686,9 @@ window.__ModuleLoader__.load({
           const maxStage = Math.max(1, ...((chain?.stages || []).map((stage) => Number(stage.ms) || 0)))
           const maxDiagStage = Math.max(1, ...((diag?.stages || []).map((stage) => Number(stage.ms) || 0)))
 
-          const autoOn = !!edge?.auto
           const hasPin = !!fixed?.pin
           const fixedTone = fixed?.tone || 'muted'
           const working = busy === 'test' || !!running.rank
-          const autoBusy = busy === 'autoOn' || busy === 'autoOff'
           const routeUnavailable = !!data && data.route !== null && data.route !== undefined && !data.route.opencode
           const routeHasProvider = !!data?.route?.provider
           const lastErrorHint = !!data && !working && hasPin && fixedTone === 'good' && fixed?.effective === true && edge?.tone === 'warn'
@@ -734,9 +701,7 @@ window.__ModuleLoader__.load({
                 ? { tone: 'warn', icon: '!', title: t('statusRouteTitle'), text: t('statusRouteText') }
                 : { tone: 'warn', icon: '!', title: t('statusNoRouteTitle'), text: t('statusNoRouteText') }
             } else if (!fixed || !hasPin) {
-              status = autoOn
-                ? { tone: 'muted', icon: '…', title: t('statusIdleAutoTitle'), text: t('statusIdleText') }
-                : { tone: 'muted', icon: '→', title: t('statusIdleTitle'), text: t('statusIdleText') }
+              status = { tone: 'muted', icon: '→', title: t('statusIdleTitle'), text: t('statusIdleText') }
             } else if (fixedTone === 'good') {
               status = { tone: 'good', icon: '✓', title: t('statusGoodTitle'), text: lastErrorHint ? t('statusGoodTextRetry') : t('statusGoodText') }
             } else if (fixedTone === 'warn') {
@@ -796,7 +761,7 @@ window.__ModuleLoader__.load({
                   h('div', { style: S.bigCard },
                     h('div', { style: S.simpleStats },
                       h(SimpleStat, { label: t('statSpeed'), value: speedStat.value, hint: speedStat.hint, tone: speedStat.tone }),
-                      h(SimpleStat, { label: t('statAuto'), value: autoOn ? t('autoOnState') : t('autoOffState'), tone: autoOn ? 'good' : 'muted' }),
+                      h(SimpleStat, { label: t('statRetry'), value: retryOn ? t('retryOnState') : t('retryOffState'), tone: retryOn ? 'good' : 'muted' }),
                       h(SimpleStat, { label: t('statLast'), value: lastCheck }),
                     ),
                     h('button', {
@@ -808,19 +773,14 @@ window.__ModuleLoader__.load({
                     }, working ? t('testing') : t('apply')),
                     h('p', { style: S.mainHint }, t('mainHint')),
                   ),
-                  h('div', { style: { ...S.card, ...S.autoCard } },
-                    h('div', { style: S.autoText },
-                      h('h3', { style: S.autoTitle }, t('autoTitle')),
-                      h('p', { style: S.autoDesc }, t('autoDesc')),
-                    ),
-                    h('button', {
-                      type: 'button',
-                      style: { ...S.autoBtn, ...(autoOn ? S.autoBtnOn : null), ...(localBusy ? S.btnDisabled : null) },
-                      disabled: localBusy,
-                      'aria-busy': autoBusy ? true : undefined,
-                      onClick: () => act(autoOn ? 'autoOff' : 'autoOn'),
-                    }, autoBusy ? t('autoBusy') : autoOn ? t('autoOff') : t('autoOn')),
-                  ),
+                  retryOn
+                    ? h('div', { style: { ...S.card, ...S.retryCard } },
+                        h('div', { style: S.retryText },
+                          h('h3', { style: S.retryTitle }, t('retryTitle')),
+                          h('p', { style: S.retryDesc }, t('retryDesc')),
+                        ),
+                      )
+                    : null,
                 )
               : null,
             data
@@ -858,7 +818,6 @@ window.__ModuleLoader__.load({
                       tone: fixed?.tone || 'muted',
                       caption: fixed ? `${t('remote')} ${fixed.remoteAddress || '—'} · ${t('hook')} ${fixed.hook?.hits ?? 0}/${fixed.hook?.pinnedLookups ?? fixed.hook?.lookups ?? 0}` : '',
                     }),
-                    h(Metric, { label: t('auto'), value: edge.autoLabel, tone: edge.autoTone }),
                     h(Metric, { label: t('lastPick'), value: edge.lastRun }),
                   )
                 : null,
@@ -873,9 +832,6 @@ window.__ModuleLoader__.load({
                       primary: true, key: 'apply',
                       disabled: localBusy || !!running.rank || !!running.chain || !!running.speed,
                       busy: busy === 'test' || !!running.rank,
-                    }),
-                    button(edge?.auto ? t('autoOff') : t('autoOn'), edge?.auto ? 'autoOff' : 'autoOn', {
-                      key: 'auto', disabled: localBusy, busy: busy === 'autoOn' || busy === 'autoOff',
                     }),
                     button(t('clear'), 'clear', {
                       key: 'clear', disabled: localBusy, busy: busy === 'clear',
@@ -939,14 +895,6 @@ window.__ModuleLoader__.load({
                       caption: `pin ${fixed?.pin || '—'}`,
                     }),
                     h(Metric, {
-                      label: t('healthTitle'),
-                      value: diag.health?.fails ? `${diag.health.fails} fails` : 'OK',
-                      tone: diag.health?.fails ? 'warn' : 'good',
-                      caption: diag.health?.lastCheck && diag.health.lastCheck !== '—'
-                        ? `${diag.health.lastCheck} · ${diag.health.lastTtfb}`
-                        : t('noHealth'),
-                    }),
-                    h(Metric, {
                       label: t('duration'),
                       value: diag.duration || '—',
                       caption: fixed?.modelRequestsObserved ? `${t('modelRequests')}: ${fixed.modelRequestsObserved}` : '',
@@ -978,15 +926,6 @@ window.__ModuleLoader__.load({
                     empty: t('noDecisions'),
                     nowrap: [0, 1],
                   }),
-                  diag.health?.events?.length
-                    ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
-                        h('div', { style: { ...S.sub, fontWeight: 600 } }, t('healthEvents')),
-                        h(Table, {
-                          columns: [t('time'), 'IP', t('result'), 'TTFB', 'colo'],
-                          rows: diag.health.events.map((event) => [event.time, event.ip, event.detail, event.ms, event.colo]),
-                        }),
-                      )
-                    : null,
                   diag.configFields && diag.configFields.length
                     ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
                         h('div', { style: { ...S.sub, fontWeight: 600 } }, t('thresholds')),

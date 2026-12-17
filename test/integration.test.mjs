@@ -1,6 +1,6 @@
 // Host-plugin smoke test: load lib/index.js against a temporary profile dir,
 // apply it with a minimal fake ctx, verify DNS hook + state migration + restore.
-// No network is used; auto mode is off and the host is disposed immediately.
+// No network is used; the legacy auto flag is ignored and the host is disposed immediately.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -15,7 +15,7 @@ const stateFile = path.join(dataDir, 'state.json')
 const PIN = '198.41.208.152'
 fs.writeFileSync(stateFile, JSON.stringify({
   schemaVersion: 2,
-  auto: false,
+  auto: true,
   pin: { ip: PIN, host: 'opencode.ai', colo: 'LAX', firstByteMs: 900, rtt: 260, at: '2026-12-16 15:00:00' },
   results: [{ ip: '104.17.184.232', firstByte: 1200, colo: 'LAX', rtt: 250 }],
   settings: { autoSwitchMarginPct: 30, ewmaAlpha: 0.4, verifyAfterSelect: false },
@@ -29,7 +29,7 @@ const nativePromise = dns.promises.lookup
 const module = await import('../lib/index.js')
 const resolver = await import('../lib/resolver.js')
 
-test('apply() installs the in-process pin, persists schema v4 state, and restores DNS on dispose', async () => {
+test('apply() installs the in-process pin, drops legacy auto mode and health checks, persists schema v7 state, and restores DNS on dispose', async () => {
   const disposers = []
   const ctx = {
     effect(fn) {
@@ -49,13 +49,13 @@ test('apply() installs the in-process pin, persists schema v4 state, and restore
     assert.ok(hookStats.hits >= 1, 'hook hit counter must record the lookup')
     assert.equal(hookStats.lastHit.ip, PIN)
     const persisted = JSON.parse(fs.readFileSync(stateFile, 'utf8'))
-    assert.equal(persisted.schemaVersion, 5)
+    assert.equal(persisted.schemaVersion, 7)
+    assert.equal(persisted.auto, false, 'a persisted auto:true from an older version must not re-enable automatic optimization')
     assert.equal(persisted.pin.ip, PIN)
-    assert.ok(persisted.health && typeof persisted.health === 'object')
-    assert.equal(persisted.health.ip, PIN)
+    assert.equal('health' in persisted, false, 'the periodic health-check state is removed')
+    assert.equal('rollback' in persisted, false, 'the health-rollback snapshot is removed')
     assert.ok(persisted.policy && typeof persisted.policy === 'object')
     assert.equal(persisted.policy.counters.switches, 0)
-    assert.ok('rollback' in persisted)
     assert.ok(persisted.diag && persisted.diag.pin === PIN, 'diagnostics state initializes for the restored pin')
     assert.equal(persisted.settings.autoSwitchMarginPct, 30)
     assert.equal(persisted.settings.ewmaAlpha, 0.4, 'fractional settings must survive reload')
