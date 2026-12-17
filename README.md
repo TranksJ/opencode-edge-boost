@@ -43,12 +43,6 @@
 - 默认 provider 可能不经过 `opencode.ai`；已有 keep-alive 连接不会随切换迁移；链路 TTFB 只代表边缘/静态端点，不代表模型后端；3 样本 P90 较粗，短时抖动可能触发额外扫描；回滚要求旧 pin 在窗口内且当前真实可用。
 - 仅在 Windows + DSH `0.3.0-rc.2` 验证；设置页有离线 UI 测试守卫，更新后请刷新设置页确认实际效果。
 
-## 测试
-
-```powershell
-cd D:\app\dsh-plugin\opencode-edge-boost
-npm test                                  # 84 项，无网络
-```
 
 ## 文件
 
