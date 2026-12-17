@@ -104,12 +104,6 @@ Thresholds live in `state.json` under `settings`, are editable from Settings or 
 - The default provider may not route through `opencode.ai`; existing keep-alive connections are not migrated; link TTFB measures edge/static endpoints, not the model backend; 3-sample P90 is coarse and short blips may trigger an extra scan; rollback requires a healthy previous pin within the window.
 - Verified only on Windows + DSH `0.3.0-rc.2`. Offline UI tests cover the settings page; refresh it after updating to confirm the live view.
 
-## Tests and files
-
-```powershell
-cd D:\app\dsh-plugin\opencode-edge-boost
-npm test                                  # 84 tests, no network
-```
 
 Runtime files: `lib/` (host plugin, candidates, probing, ranking, policy, health, diagnostics, DNS hook, link/model speed, config, engine), `client.js` (zh/en settings page), `locale/*.json`, `cordis.patch.yml`, `icon.svg`, `LICENSE`.
 
