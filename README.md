@@ -7,7 +7,7 @@
 - **候选与探测**：并行使用当前 pin、有效历史 IP、系统解析和 15 个 Cloudflare 网段；TCP 快筛 → 严格 trace（HTTP 200 + `h=opencode.ai` + `colo` + cf-ray 一致）→ `/robots.txt` warm 采样。候选阶段预算 1.8 s，阶段各 2.6 s，单轮总预算 10 s。
 - **评分与切换**：`P50 + 0.35×(P90−P50) + 置信度罚时 + 封顶 colo 先验（≤64 ms）`；EWMA/滑动窗口、最少 3 样本、自动 25%/手动 10%、P90 守卫、2 s 确认；当前 IP 不可达时立即应急切换。
 - **健康检查与回滚**：经 pin 的真实 HTTPS `/cdn-cgi/trace`（`remoteAddress == pin`）；首次失败 1.5 s 快速复核，连续失败升级为回滚或重选，指数退避并记录事件。
-- **生效诊断**：hook 命中、真实 `remoteAddress` 验证、undici 被动观测、代理/DoH/非 CF 告警；切换后仍走旧 IP 的 keep-alive 连接显示为「部分生效」。
+- **生效诊断**：hook 命中、真实 `remoteAddress` 验证、undici 被动观测、代理/DoH/非 CF 告警；切换后仍走旧 IP 的 keep-alive 连接显示为「部分生效」，停止出现后自动恢复为完全生效。
 - **模型测速独立**：只在显式 `speed1`/`speed3`/`chainFull` 动作中经 `ctx.llm.stream` 调用，不读取或保存 API key，不参与链路评分。
 - **仅影响当前进程**：只修改本进程 Node `dns.lookup`/`dns.promises.lookup` 对 `opencode.ai` 的解析，不写 hosts，停用或卸载后恢复。
 
@@ -72,7 +72,7 @@ A DeepSeek Harness desktop/web plugin that pins `opencode.ai` to the best measur
 - **Candidates and probing**: current pin, valid history, system DNS and 15 Cloudflare ranges in parallel; TCP screen -> strict trace (HTTP 200 + `h=opencode.ai` + `colo` + matching cf-ray) -> warm `/robots.txt` samples. Budgets: 1.8 s candidates, 2.6 s per probe stage, 10 s total.
 - **Scoring and switching**: `P50 + 0.35*(P90-P50) + uncertainty penalty + capped colo prior (<=64 ms)`; EWMA/sliding window, min 3 samples, 25% auto / 10% manual margin, P90 guard, 2 s confirmation; emergency switch when the current IP is unreachable.
 - **Health and rollback**: real HTTPS `/cdn-cgi/trace` through the pinned IP (`remoteAddress == pin`); 1.5 s quick retry after the first failure, escalation to rollback or re-selection, exponential backoff and persisted events.
-- **Effectiveness diagnostics**: hook hits, active `remoteAddress` checks, passive undici observation, proxy/DoH/non-CF warnings; old keep-alive connections are reported as "partially effective".
+- **Effectiveness diagnostics**: hook hits, active `remoteAddress` checks, passive undici observation, proxy/DoH/non-CF warnings; old keep-alive connections are reported as "partially effective" and automatically settle once they stop being observed.
 - **Separate model speed**: only explicit `speed1`/`speed3`/`chainFull` actions call `ctx.llm.stream`; API keys are never read or stored and model data never affects link scores.
 - **In-process only**: patches Node `dns.lookup`/`dns.promises.lookup` for `opencode.ai` in the host process; no hosts changes, restored on unload.
 ## Settings, actions and configuration

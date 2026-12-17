@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   detectProxy, redactProxyValue, applyPassiveEvent, evaluateFixed, resetDiagForPin,
-  normalizeDiag, createDiagState, __internals,
+  normalizeDiag, createDiagState, STALE_KEEPALIVE_GRACE_MS, __internals,
 } from '../lib/diag.js'
 
 const NOW = 1_800_000_000_000
@@ -83,6 +83,42 @@ test('old-pin keep-alive traffic reports partial effectiveness instead of a bypa
   assert.ok(ev.hints.includes('stale-keepalive:1'))
 })
 
+test('stale keep-alive partial state clears after old sockets stop being observed', () => {
+  const OLD = PIN
+  const NEW = '104.17.184.232'
+  let d = resetDiagForPin(createDiagState(), { pin: OLD, now: NOW })
+  d = resetDiagForPin(d, { pin: NEW, now: NOW + 2000 })
+  d = applyPassiveEvent(d, { remoteAddress: NEW, path: '/inference/go/openai/v1/chat/completions', at: NOW + 3000 }, { pin: NEW, now: NOW + 3000 })
+  d = applyPassiveEvent(d, { remoteAddress: OLD, path: '/inference/go/openai/v1/chat/completions', at: NOW + 4000 }, { pin: NEW, now: NOW + 4000 })
+  d = applyPassiveEvent(d, { remoteAddress: NEW, path: '/inference/go/openai/v1/chat/completions', at: NOW + 5000 }, { pin: NEW, now: NOW + 5000 })
+  const hook = { installed: true }
+  const proxy = { applies: false, keys: [] }
+
+  let ev = evaluateFixed({ diag: d, pin: NEW, hook, proxy, now: NOW + 6000 })
+  assert.equal(ev.effective, true)
+  assert.equal(ev.staleKeepAlive, 1)
+  assert.equal(ev.staleKeepAliveTotal, 1)
+  assert.equal(ev.ratio, 66.7)
+  assert.ok(ev.hints.includes('stale-keepalive:1'))
+
+  ev = evaluateFixed({ diag: d, pin: NEW, hook, proxy, now: NOW + 4000 + STALE_KEEPALIVE_GRACE_MS + 1 })
+  assert.equal(ev.effective, true, 'new-pin traffic still proves the pin is applied')
+  assert.equal(ev.staleKeepAlive, 0, 'expired stale traffic must not keep the UI in switching state')
+  assert.equal(ev.staleKeepAliveTotal, 1, 'total count stays available for diagnostics')
+  assert.equal(ev.ratio, 100, 'expired old-socket traffic must not dilute the effective ratio')
+  assert.equal(ev.samples, 2)
+  assert.equal(ev.matches, 2)
+  assert.deepEqual(ev.reasons, [])
+  assert.equal(ev.hints.some((item) => item.startsWith('stale-keepalive')), false)
+
+  // Reusing an old socket later makes the state partial again for the grace period.
+  d = applyPassiveEvent(d, { remoteAddress: OLD, path: '/inference/go/openai/v1/chat/completions', at: NOW + 4000 + STALE_KEEPALIVE_GRACE_MS + 2000 }, { pin: NEW, now: NOW + 4000 + STALE_KEEPALIVE_GRACE_MS + 2000 })
+  ev = evaluateFixed({ diag: d, pin: NEW, hook, proxy, now: NOW + 4000 + STALE_KEEPALIVE_GRACE_MS + 3000 })
+  assert.equal(ev.effective, true)
+  assert.equal(ev.staleKeepAlive, 2)
+  assert.equal(ev.ratio, 50)
+})
+
 test('evaluateFixed combines verification, hook and proxy evidence', () => {
   const hook = { installed: true, lookups: 3, hits: 3 }
   const okVerify = { pin: PIN, ok: true, traceOk: true, remoteAddress: PIN, remoteMatchesPin: true, hookHits: 1, hookLookups: 1, error: '' }
@@ -152,4 +188,13 @@ test('normalizeDiag drops malformed fields and resetDiagForPin clears old observ
   assert.equal(legacy.passive.attempts, 0)
   assert.equal(legacy.passive.mismatches, 0)
   assert.equal(legacy.verify.ok, true)
+
+  // Old states without lastStaleAt fall back to lastAt; once that ages past the
+  // grace period the panel settles instead of staying stuck on "switching".
+  const legacyStale = normalizeDiag({ semantics: 2, pin: PIN, previousPin: '104.17.184.232', passive: { attempts: 3, matches: 2, staleKeepAlive: 1, lastAt: NOW - STALE_KEEPALIVE_GRACE_MS - 1000 } }, null, NOW)
+  assert.equal(legacyStale.passive.lastStaleAt, NOW - STALE_KEEPALIVE_GRACE_MS - 1000)
+  const ev = evaluateFixed({ diag: legacyStale, pin: PIN, hook: { installed: true }, proxy: { applies: false, keys: [] }, now: NOW })
+  assert.equal(ev.effective, true)
+  assert.equal(ev.staleKeepAlive, 0)
+  assert.equal(ev.ratio, 100)
 })
