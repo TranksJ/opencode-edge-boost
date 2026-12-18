@@ -1,6 +1,6 @@
 # opencode.ai 边缘加速（opencode-edge-boost）
 
-运行在 DeepSeek Harness 进程内的插件：把 `opencode.ai` 固定到实测最优的 Cloudflare 边缘 IP，并把**链路延迟**与**模型速度**严格分开。适用于 Windows + DSH `0.3.0-rc.2`。原始设计来自 [yueguangwangzuo/opencode-go-boost](https://github.com/yueguangwangzuo/opencode-go-boost)（MIT），详见 [LICENSE](LICENSE)。
+运行在 DeepSeek Harness 桌面版进程内的插件：把 `opencode.ai` 固定到实测最优的 Cloudflare 边缘 IP，并把**链路延迟**与**模型速度**严格分开。适用于 Windows 和 macOS 上的 DeepSeek Harness 桌面版。原始设计来自 [yueguangwangzuo/opencode-go-boost](https://github.com/yueguangwangzuo/opencode-go-boost)（MIT），详见 [LICENSE](LICENSE)。
 
 ## 功能
 
@@ -12,7 +12,7 @@
 
 ## 设置与操作
 
-打开 **设置 → 网络加速**。默认页只显示大字状态、连接速度、重试时优选状态、上次检测时间和「一键加速」；诊断内容默认折叠在底部的 **「技术详情（仅供排查）」**，包括候选排名、链路延迟、模型测速、诊断与策略、**验证固定**和阈值编辑。
+打开 **设置 → 网络加速**。页面只显示大字状态、连接速度、重试时优选状态、上次检测时间、「一键加速」，以及按钮下方的 **切换日志**（最近切换记录的时间、动作、线路与原因）。有固定 IP 时显示当前固定 IP，没有固定时显示域名 `opencode.ai`。「重试时优选」说明卡片和底部「技术详情（仅供排查）」折叠区已移除；候选排名、链路延迟、模型测速、诊断与策略、阈值编辑不再出现在设置页，仍可通过 `edge_ip` 工具（`status`、`diagnose`、`chain`、`speed1`、`speed3`、`config` 等动作）使用。
 
 `edge_ip` 动作：`status`、`test`、`chain`、`chainFull`、`speed1`、`speed3`、`clear`、`diagnose`、`config`（`settings` 对象）。旧动作 `autoOn` / `autoOff` 已不能开启后台优选。
 
@@ -37,7 +37,7 @@
 - 候选探测、主动验证和快检不发模型请求；全检仅在点击时发送 1 条约 8 输出 token 的请求；模型测速每轮最多 160 输出 token，3 轮约 ≤480。
 - 只覆盖 DSH Host 进程内 Node `dns.lookup` 对 `opencode.ai` 的 IPv4 精确解析；代理、DoH、`dns.resolve*`、自定义 transport/Agent、Electron `net`、IPv6 与其它进程不覆盖，代理只能检测告警不能阻止。
 - 默认 provider 可能不经过 `opencode.ai`；已有 keep-alive 连接不会随切换迁移；链路 TTFB 只代表边缘/静态端点，不代表模型后端；3 样本 P90 较粗。重试触发的优选在内置退避结束后才运行，会额外增加一次单轮优选的耗时（预算默认 10 s）。
-- 仅在 Windows + DSH `0.3.0-rc.2` 验证；设置页有离线 UI 测试守卫，更新后请刷新设置页确认实际效果。
+- 已在 Windows 和 macOS 上的 DeepSeek Harness 桌面版验证；设置页有离线 UI 测试守卫，更新后请刷新设置页确认实际效果。
 
 
 ## 文件
@@ -61,7 +61,7 @@ MIT。原始设计与部分代码版权归 yueguangwangzuo 所有，详见 [LICE
 
 # opencode.ai Edge Boost (English)
 
-A DeepSeek Harness desktop/web plugin that pins `opencode.ai` to the best measured Cloudflare edge IP inside the DSH process and keeps **link latency** separate from **model speed**. Verified on Windows + DSH `0.3.0-rc.2`. Based on [yueguangwangzuo/opencode-go-boost](https://github.com/yueguangwangzuo/opencode-go-boost) (MIT); see [LICENSE](LICENSE).
+A DeepSeek Harness desktop plugin that pins `opencode.ai` to the best measured Cloudflare edge IP inside the DSH process and keeps **link latency** separate from **model speed**. Works with DeepSeek Harness Desktop on Windows and macOS. Based on [yueguangwangzuo/opencode-go-boost](https://github.com/yueguangwangzuo/opencode-go-boost) (MIT); see [LICENSE](LICENSE).
 
 ## Features
 
@@ -72,7 +72,7 @@ A DeepSeek Harness desktop/web plugin that pins `opencode.ai` to the best measur
 - **In-process only**: patches Node `dns.lookup`/`dns.promises.lookup` for `opencode.ai` in the host process; no hosts changes, restored on unload.
 ## Settings, actions and configuration
 
-Open **Settings -> Network boost**. The default view shows only a large status message, connection speed, the retry-boost state, last check time and **Boost now**; diagnostics are collapsed under **Technical details** and include candidate ranking, link latency, model speed, switch events, **Verify pin** and threshold editing.
+Open **Settings -> Network boost**. The page shows only a large status message, connection speed, the retry-boost state, last check time, **Boost now**, and a **Switch log** below the button (time, action, route and reason of recent switch decisions). The current fixed IP is shown when a pin exists; otherwise the domain `opencode.ai` is shown. The retry explainer card and the **Technical details** section are gone from the page: candidate ranking, link latency, model speed, diagnostics, policy editing and pin verification are no longer rendered there, but remain available through the `edge_ip` tool (`status`, `diagnose`, `chain`, `speed1`, `speed3`, `config`, etc.).
 
 `edge_ip` actions: `status`, `test`, `chain`, `chainFull`, `speed1`, `speed3`, `clear`, `diagnose`, `config` (`settings` object). Legacy `autoOn` / `autoOff` actions can no longer enable background selection.
 
@@ -94,7 +94,7 @@ Thresholds live in `state.json` under `settings`, are editable from Settings or 
 - Candidate probing, active verification and quick link checks send no model requests. Full link check sends one tiny request (~8 output tokens) only on click; model speed uses up to 160 output tokens per round (3 rounds <=480).
 - Only Node `dns.lookup` for `opencode.ai` (IPv4, exact host) inside the DSH host process is covered. Proxy, DoH, `dns.resolve*`, custom transports/Agents, Electron `net`, IPv6 and other processes are not covered; proxy use is warned about, not blocked.
 - The default provider may not route through `opencode.ai`; existing keep-alive connections are not migrated; link TTFB measures edge/static endpoints, not the model backend; 3-sample P90 is coarse. Retry-triggered selection runs only after the built-in backoff and adds one selection pass (default budget 10 s) before the retry starts.
-- Verified only on Windows + DSH `0.3.0-rc.2`. Offline UI tests cover the settings page; refresh it after updating to confirm the live view.
+- Verified on DeepSeek Harness Desktop for Windows and macOS. Offline UI tests cover the settings page; refresh it after updating to confirm the live view.
 
 
 Runtime files: `lib/` (host plugin, candidates, probing, ranking, policy, diagnostics, DNS hook, link/model speed, config, engine), `client.js` (zh/en settings page), `locale/*.json`, `cordis.patch.yml`, `icon.svg`, `LICENSE`.

@@ -54,10 +54,10 @@ test('client bundle registers complete en/zh dictionaries for every t() key', ()
   assert.equal(registered.namespace, 'opencode-edge-boost')
   const { en, zh } = registered.dicts
   assert.ok(en && zh)
-  assert.equal(en.route, 'Speed route', 'top route line must keep its route label')
-  assert.equal(zh.route, '测速路由', 'top route line must keep its route label')
-  assert.equal(en.routeFromTo, 'From → to', 'decision table needs its own header key')
-  assert.equal(zh.routeFromTo, '从 → 到', 'decision table needs its own header key')
+  assert.equal(en.logTitle, 'Switch log', 'the switch log heading must be localized')
+  assert.equal(zh.logTitle, '切换日志', 'the switch log heading must be localized')
+  assert.equal(en.logTarget, 'Current address')
+  assert.equal(zh.logTarget, '当前地址')
 
   const keys = [...source.matchAll(/\bt\('([^']+)'\)/g)].map((m) => m[1])
   const unique = [...new Set(keys)]
@@ -66,15 +66,18 @@ test('client bundle registers complete en/zh dictionaries for every t() key', ()
     assert.ok(key in en, `missing en key: ${key}`)
     assert.ok(key in zh, `missing zh key: ${key}`)
   }
-  // The settings page must render the effectiveness warning and diagnostics.
-  assert.ok(source.includes('fixed?.warning'))
-  assert.ok(source.includes('diagTitle'))
-  assert.ok(source.includes('routeNotice'))
+  // The simplified settings page keeps the switch log and drops technical panels.
+  assert.ok(source.includes('fixed?.pin'))
+  assert.ok(source.includes("t('logTitle')"))
+  assert.ok(source.includes('diag?.decisions'))
+  assert.equal(source.includes('diagTitle'), false, 'diagnostics panel copy must be removed')
+  assert.equal(source.includes('retryDesc'), false, 'retry explainer copy must be removed')
+  assert.equal(source.includes('advancedToggle'), false, 'technical details toggle must be removed')
   for (const dispose of disposers) dispose?.()
   delete globalThis.window
 })
 
-test('client dictionaries have no duplicate keys and layout fixes stay in place', () => {
+test('client dictionaries have no duplicate keys and removed panels stay removed', () => {
   for (const lang of ['en', 'zh']) {
     const start = source.indexOf(`\n      ${lang}: {`)
     const end = source.indexOf('\n      },', start)
@@ -85,9 +88,17 @@ test('client dictionaries have no duplicate keys and layout fixes stay in place'
     const duplicates = [...seen].filter(([, count]) => count > 1).map(([key]) => key)
     assert.deepEqual(duplicates, [], `${lang} dictionary must not shadow keys: ${duplicates.join(', ')}`)
   }
-  assert.ok(source.includes("t('routeFromTo')"), 'decision table header uses the dedicated routeFromTo key')
-  assert.ok(source.includes('nowrap: [0, 1]'), 'decision time/action columns must not wrap vertically')
-  assert.ok(source.includes('const nowrap = new Set('), 'Table must support per-column nowrap')
-  assert.ok(source.includes('chain.stale && chain.staleNote'), 'stale link results get a warning before old data')
-  assert.ok(source.includes('chain.stale ? null : h(Callout'), 'stale link results suppress the old diagnosis callout')
+  for (const removed of [
+    'advancedToggle', 'advancedHide', 'advancedTitle', 'retryTitle', 'retryDesc', 'mainHint',
+    'diagTitle', 'diagHint', 'rankTitle', 'chainTitle', 'speedTitle', 'thresholds', 'footerNote',
+  ]) {
+    assert.equal(source.includes(removed), false, `removed technical UI token must not reappear: ${removed}`)
+  }
+  assert.ok(source.includes("t('logTitle')"), 'switch log heading is rendered')
+  assert.ok(source.includes('S.logBox'), 'switch log block exists')
+  assert.ok(source.includes('decisionRoute'), 'switch log route formatter exists')
+  assert.ok(source.includes("const host = String(data?.host || '').trim() || 'opencode.ai'"), 'domain fallback exists')
+  assert.equal(source.includes('function Metric('), false)
+  assert.equal(source.includes('function Table('), false)
+  assert.equal(source.includes('function Callout('), false)
 })

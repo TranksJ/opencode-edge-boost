@@ -37,6 +37,11 @@ fs.writeFileSync(stateFile, JSON.stringify({
     passive: { attempts: 10, matches: 6, mismatches: 0, staleKeepAlive: 4, unknown: 0, modelRequests: 10, lastRemoteAddress: PIN, lastPath: '/inference/go/openai/v1/chat/completions', lastAt: Date.now() - 1000 },
     proxy: null, systemNonCf: [], previousPin: '104.17.184.232', switchedAt: Date.now() - 600000,
   },
+  policy: {
+    decisions: [
+      { at: Date.now() - 120000, mode: 'manual', reason: 'action', action: 'switch', from: '104.17.184.232', to: PIN, reasonCode: 'manual-faster', improvementPct: 12.5 },
+    ],
+  },
   settings: { autoSwitchMarginPct: 30, ewmaAlpha: 0.4, verifyAfterSelect: false },
 }, null, 2))
 
@@ -81,6 +86,10 @@ test('report exposes fixed effectiveness, diagnostics, and route notice; proxy t
     assert.ok(r.edge.diag.stages.length === 4)
     assert.equal('health' in r.edge.diag, false, 'health-check diagnostics are removed from the report')
     assert.equal('rollback' in r.edge.diag, false, 'health-rollback diagnostics are removed from the report')
+    assert.equal(r.edge.diag.decisions.length, 1)
+    assert.equal(r.edge.diag.decisions[0].from, '104.17.184.232', 'switch log exposes the raw source address for the simplified client')
+    assert.equal(r.edge.diag.decisions[0].to, PIN, 'switch log exposes the raw target address for the simplified client')
+    assert.equal(r.edge.diag.decisions[0].action, '切换')
     // The seeded link result was measured against an old pin and must not read as current.
     assert.equal(r.chain.stale, true)
     assert.equal(r.chain.tone, 'warn')
