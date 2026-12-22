@@ -27,6 +27,7 @@
 - **多源候选与分层探测**：并行收集当前固定 IP、有效历史 IP、系统解析和 15 个 Cloudflare 网段；依次做 TCP 快筛 → 严格 trace 验证（HTTP 200、`h=opencode.ai`、带 `colo` 且 cf-ray 一致）→ `/robots.txt` warm 采样。默认预算：候选 1.8 s，trace / 静态阶段各 2.6 s，单轮 10 s。
 - **综合评分**：`P50 + 0.35 × (P90 − P50) + 置信度罚时 + 封顶的近区 colo 先验（≤ 64 ms）`。评分只使用静态端点采样，模型速度不参与。
 - **生效诊断**：通过 DNS hook 命中、主动 `remoteAddress` 验证和 undici 被动观测确认固定是否生效，并提示代理 / DoH / 非 Cloudflare 解析告警。切换后仍走旧 IP 的 keep-alive 连接会显示为「部分生效」，过期后自动恢复为完全生效。
+- **底部线路胶囊**：聊天输入框下方、轮次/步数与 token 用量左侧会显示当前请求实际走的地址。有已观测到的远端 IP 时显示 `IP 104.24.153.174`；未固定时显示 `域名 opencode.ai`；已固定但还没有远端证据时显示「线路未确认」；当前模型路由不经过 `opencode.ai` 时显示「未使用加速」。
 - **链路与模型测速分离**：`chain` 只测链路（TCP / TLS / 首字节）；`chainFull`、`speed1`、`speed3` 才会经 `ctx.llm.stream` 发模型请求。不读取、不保存 API key。
 - **仅影响当前进程**：只修改本进程 Node `dns.lookup` / `dns.promises.lookup` 对 `opencode.ai` 的 IPv4 解析；不写 hosts，停用或卸载后恢复。
 
@@ -38,6 +39,8 @@
 - **三项指标**：连接速度、重试时优选、上次检测。
 - **「一键加速」**：立即重新探测并固定最快边缘 IP。
 - **切换日志**（按钮下方）：标题右侧显示当前地址——有固定 IP 时显示当前固定 IP，否则显示域名 `opencode.ai`；每条记录显示时间、动作、线路（`from → to`）和原因。
+
+聊天页输入框下方的状态栏也会显示一个线路胶囊，位置在「几轮几步」和 token 用量左侧。它每 4 秒读取一次状态：展示的是实际观测到的 `remoteAddress`（有 IP 证据时就是 IP；未固定时回退为域名；已固定但尚未观测到远端时显示「线路未确认」），悬停可看到固定 IP 与验证情况。连续两次读取失败后会显示「线路信息不可用」，恢复后自动回到线路显示。这不改动 DSH 的会话记录，也不会写入模型请求日志。
 
 候选排名、链路延迟、模型测速、诊断与策略、阈值编辑、验证固定等高级界面已从设置页移除，需要通过下面的 `edge_ip` 工具使用。
 
@@ -141,6 +144,7 @@ Works on DeepSeek Harness Desktop for Windows and macOS (`engines.dsh: ^0.3.0-rc
 - **Candidate discovery and staged probing**: current pin, valid history, system DNS and 15 Cloudflare ranges in parallel; TCP screen → strict trace (HTTP 200, `h=opencode.ai`, `colo` present, matching cf-ray) → warm `/robots.txt` samples. Default budgets: 1.8 s for candidates, 2.6 s for each of trace and static stages, 10 s per run.
 - **Scoring**: `P50 + 0.35 × (P90 − P50) + uncertainty penalty + capped near-colo prior (≤ 64 ms)`. Only static-endpoint samples are scored; model speed is never an input.
 - **Effectiveness checks**: DNS hook hits, active `remoteAddress` verification and passive undici observation confirm whether the pin is really in effect, with warnings for proxy / DoH / non-Cloudflare resolution. After a switch, old keep-alive connections still using the previous IP show as "partially effective" and settle to fully effective once they disappear.
+- **Composer footer route pill**: below the chat composer, to the left of turns/steps and token usage, a compact pill shows the address actually used: `IP 104.24.153.174` once a remote IP has been observed, `Domain opencode.ai` when unpinned, "Route unconfirmed" when pinned before any remote evidence, and "Boost not used" when the current model route does not go through `opencode.ai`.
 - **Link and model speed kept apart**: `chain` measures the link only (TCP / TLS / first byte); only `chainFull`, `speed1` and `speed3` send model requests through `ctx.llm.stream`. API keys are never read or stored.
 - **Current process only**: patches Node `dns.lookup` / `dns.promises.lookup` for IPv4 `opencode.ai` only; no hosts changes, restored on unload.
 
@@ -152,6 +156,8 @@ Open **Settings → Network boost**. The page contains only:
 - **Three stats**: Connection speed, Boost on retry, Last check.
 - **Boost now**: re-probe and pin the fastest edge IP immediately.
 - **Switch log** (below the button): the right side of the heading shows the current address — the current fixed IP when a pin exists, otherwise the domain `opencode.ai`; each entry shows time, action, route (`from → to`) and reason.
+
+The chat composer footer also carries a route pill to the left of the turns/steps and token-usage stats. It polls the state endpoint every 4 seconds and shows the observed `remoteAddress` when there is IP evidence, the hostname when unpinned, or "Route unconfirmed" while a pin has no remote evidence yet; hover reveals the pinned IP and verification state. After two consecutive read failures it says "Route info unavailable" and recovers automatically. It does not alter DSH session records or write to a model-request log.
 
 Candidate ranking, link latency, model speed, diagnostics & policy, threshold editing and pin verification are no longer part of the settings page; use the `edge_ip` tool below instead.
 

@@ -148,6 +148,41 @@ test('config action validates, persists, and exposes only retry/manual threshold
   }
 })
 
+test('currentRoute follows the selected provider instead of an available opencode fallback route', async () => {
+  const disposers = []
+  let selection = { provider: 'deepseek-account', model: 'deepseek-flash' }
+  const ctx = {
+    effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose); return dispose },
+    inject() {},
+    get(name) {
+      if (name === 'agentDefaultModel') return { currentSelection: () => selection }
+      if (name === 'llm') {
+        return {
+          async listProviders() { return [{ id: 'opencode-go' }] },
+          async listModels() { return [{ id: 'deepseek-v4.1-flash' }] },
+        }
+      }
+      return undefined
+    },
+  }
+  module.apply(ctx)
+  await new Promise((resolve) => setImmediate(resolve))
+  try {
+    const r = report('zh')
+    assert.equal(r.route?.opencode, true, 'the fallback opencode route stays available for speed checks')
+    assert.equal(r.route?.source, 'route')
+    assert.deepEqual(r.currentRoute, { provider: 'deepseek-account', model: 'deepseek-flash', opencode: false })
+    assert.match(r.edge.routeNotice, /deepseek-account/, 'selected non-opencode provider still gets the route notice')
+
+    selection = { provider: 'opencode-go', model: 'deepseek-v4.1-flash' }
+    const active = report('zh')
+    assert.deepEqual(active.currentRoute, { provider: 'opencode-go', model: 'deepseek-v4.1-flash', opencode: true })
+    assert.equal(active.edge.routeNotice, '')
+  } finally {
+    for (const dispose of disposers.reverse()) { try { dispose() } catch {} }
+  }
+})
+
 test('cleanup', () => {
   if (previousProxy === undefined) delete process.env.HTTPS_PROXY
   else process.env.HTTPS_PROXY = previousProxy

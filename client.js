@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useState, useEffect, useCallback, useSyncExternalStore } = React
+    const { useState, useEffect, useCallback, useRef, useSyncExternalStore } = React
 
     const BASE = '/api/opencode-edge-boost'
     const NS = 'opencode-edge-boost'
@@ -24,6 +24,16 @@ window.__ModuleLoader__.load({
         logTitle: 'Switch log',
         logTarget: 'Current address',
         logEmpty: 'No switches recorded yet.',
+        routePillTitle: 'Current request path',
+        routeIp: 'IP',
+        routeDomain: 'Domain',
+        routeFixed: 'Fixed IP',
+        routeNotApplicable: 'Boost not used',
+        routeNotApplicableHint: 'The current model route does not go through opencode.ai, so network boost is not used.',
+        routeUnconfirmed: 'Route unconfirmed',
+        routeUnavailable: 'Route info unavailable',
+        routeUnavailableHint: 'Could not read the network boost state. Retrying automatically.',
+        routeUnverified: 'Not verified yet',
         statusGoodTitle: 'Boost is on, all good',
         statusGoodText: 'Route optimized. Just chat as usual.',
         statusGoodTextRetry: 'One recent check failed, but it does not affect you.',
@@ -77,6 +87,16 @@ window.__ModuleLoader__.load({
         logTitle: '切换日志',
         logTarget: '当前地址',
         logEmpty: '还没有切换记录。',
+        routePillTitle: '当前请求线路',
+        routeIp: 'IP',
+        routeDomain: '域名',
+        routeFixed: '固定 IP',
+        routeNotApplicable: '未使用加速',
+        routeNotApplicableHint: '当前模型路由不经过 opencode.ai，因此没有使用网络加速。',
+        routeUnconfirmed: '线路未确认',
+        routeUnavailable: '线路信息不可用',
+        routeUnavailableHint: '未能读取网络加速状态，稍后会自动重试。',
+        routeUnverified: '尚未验证',
         statusGoodTitle: '加速已开启，一切正常',
         statusGoodText: '网络已优化，照常聊天即可。',
         statusGoodTextRetry: '刚才有一次检查没成功，不影响使用。',
@@ -222,6 +242,18 @@ window.__ModuleLoader__.load({
         boxSizing: 'border-box',
       },
       toastBanner: { boxShadow: '0 10px 30px rgba(0, 0, 0, 0.18)' },
+      // Matches the built-in composer stat pills (turns/steps and token usage)
+      // so the route indicator sits in the same footer row without shifting it.
+      routePill: {
+        display: 'inline-flex', alignItems: 'center', gap: 6, padding: '1px 8px',
+        minWidth: 0, maxWidth: '100%', boxSizing: 'border-box',
+        fontSize: 'calc(var(--dsh-content-font-size-secondary, 13px) - 1px)',
+        lineHeight: 'calc(20px + var(--dsh-content-font-delta-secondary, 0px))',
+        color: 'var(--dsw-alias-label-tertiary)', whiteSpace: 'nowrap',
+        fontVariantNumeric: 'tabular-nums', borderRadius: 'var(--dsw-radius-sm)',
+      },
+      routeIcon: { display: 'inline-flex', flex: 'none', width: 14, height: 14 },
+      routeLabel: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
     }
 
     // State tokens are bright; mix them toward the label color so large status
@@ -372,6 +404,119 @@ window.__ModuleLoader__.load({
             h('circle', { cx: 18, cy: 18, r: 11, stroke: 'currentColor', strokeWidth: 2.2 }),
             h('path', { d: 'M18 7c-3.2 3-3.2 19 0 22M18 7c3.2 3 3.2 19 0 22M7 18h22', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', opacity: 0.55 }),
             h('path', { d: 'M19.6 9 13.2 19.2h4.2L15.8 27l6.5-10.4h-4.1L19.6 9Z', fill: 'currentColor' }),
+          )
+        }
+
+        function RouteIcon() {
+          return h('svg', {
+            width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none',
+            'aria-hidden': true, style: { display: 'block' },
+          },
+            h('circle', { cx: 8, cy: 8, r: 6.25, stroke: 'currentColor', strokeWidth: 1.2 }),
+            h('path', {
+              d: 'M1.75 8h12.5M8 1.75c-1.65 1.9-2.5 4.08-2.5 6.25S6.35 12.35 8 14.25M8 1.75c1.65 1.9 2.5 4.08 2.5 6.25S9.65 12.35 8 14.25',
+              stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round',
+            }),
+          )
+        }
+
+        function isIpLiteral(value) {
+          const text = String(value || '').trim()
+          if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(text)) return true
+          return text.includes(':') && /^[0-9a-f:.]+$/i.test(text)
+        }
+
+        // Compact footer pill beside the built-in turns/steps and usage stats.
+        // It shows the actually observed remote address, falling back to the
+        // hostname while there is no IP evidence (for example with no pin).
+        function AddressPill() {
+          const snapshot = useSyncExternalStore(
+            (callback) => ctx.locale.subscribe(callback),
+            () => ctx.locale.getSnapshot(),
+          )
+          const locale = snapshot?.active || 'en'
+          const [addressData, setAddressData] = useState(null)
+          const [addressUnavailable, setAddressUnavailable] = useState(false)
+          const failures = useRef(0)
+          const latestRequest = useRef(0)
+          const alive = useRef(true)
+
+          const loadAddress = useCallback(async () => {
+            const requestId = ++latestRequest.current
+            try {
+              const response = await fetch(`${BASE}/state?locale=${encodeURIComponent(locale)}`, {
+                credentials: 'same-origin', cache: 'no-store',
+              })
+              if (response && response.ok === false) throw new Error(`state ${response.status}`)
+              const body = await response.json()
+              if (!body?.ok) throw new Error('state unavailable')
+              // Ignore a late response from a previous locale or an unmounted pill.
+              if (!alive.current || requestId !== latestRequest.current) return
+              failures.current = 0
+              setAddressUnavailable(false)
+              setAddressData(body.value)
+            } catch {
+              if (!alive.current || requestId !== latestRequest.current) return
+              failures.current += 1
+              // Keep one transient miss out of the UI; two in a row mean the
+              // last reading is too old to keep presenting as "current".
+              if (failures.current >= 2) setAddressUnavailable(true)
+            }
+          }, [locale])
+
+          useEffect(() => {
+            alive.current = true
+            loadAddress()
+            const handle = setInterval(() => {
+              if (!document.hidden) loadAddress()
+            }, 4000)
+            return () => {
+              alive.current = false
+              clearInterval(handle)
+            }
+          }, [loadAddress])
+
+          if (addressUnavailable) {
+            return h('span', {
+              style: S.routePill, 'data-composer-route': 'unavailable',
+              title: t('routeUnavailableHint'), 'aria-label': t('routeUnavailableHint'),
+            }, h('span', { style: S.routeLabel }, t('routeUnavailable')))
+          }
+          if (!addressData) return null
+          const fixed = addressData.fixed || addressData.edge?.fixed
+          const host = String(addressData.host || '').trim() || 'opencode.ai'
+          const selected = addressData.currentRoute
+          const route = addressData.route
+          if ((selected && selected.opencode === false) || (route && route.opencode === false)) {
+            return h('span', {
+              style: S.routePill, 'data-composer-route': 'not-applicable',
+              title: t('routeNotApplicableHint'), 'aria-label': t('routeNotApplicableHint'),
+            }, h('span', { style: S.routeLabel }, t('routeNotApplicable')))
+          }
+
+          const pin = String(fixed?.pin || '').trim()
+          const remote = String(fixed?.remoteAddress || '').trim()
+          if (pin && !remote) {
+            const unconfirmed = `${t('routePillTitle')}: ${host} (${t('routeUnverified')}) · ${t('routeFixed')}: ${pin}`
+            return h('span', {
+              style: S.routePill, 'data-composer-route': 'unconfirmed',
+              title: unconfirmed, 'aria-label': unconfirmed,
+            },
+              h('span', { style: S.routeIcon }, h(RouteIcon)),
+              h('span', { style: S.routeLabel }, t('routeUnconfirmed')),
+            )
+          }
+          const value = remote || host
+          const kind = isIpLiteral(value) ? 'ip' : 'domain'
+          const label = `${kind === 'ip' ? t('routeIp') : t('routeDomain')} ${value}`
+          let detail = `${t('routePillTitle')}: ${value}`
+          if (pin && remote && pin !== remote) detail += ` · ${t('routeFixed')}: ${pin}`
+          return h('span', {
+            style: S.routePill, 'data-composer-route': kind,
+            title: detail, 'aria-label': detail,
+          },
+            h('span', { style: S.routeIcon }, h(RouteIcon)),
+            h('span', { style: S.routeLabel }, label),
           )
         }
 
@@ -562,6 +707,12 @@ window.__ModuleLoader__.load({
           )
         }
 
+        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+          name: 'conversation.composer.dock',
+          id: 'opencode-edge-boost-address',
+          order: -1,
+          label: () => t('routePillTitle'),
+        }, AddressPill))
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section',
           id: 'opencode-edge-boost',
